@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>音符 2048 · Note 2048</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --ink:#34254d;
+    --ink-soft:#6f6390;
+    --glass:rgba(255,255,255,.55);
+    --glass-border:rgba(255,255,255,.85);
+    --pink:#ff7eb6;
+    --violet:#a78bfa;
+    --cyan:#38bdf8;
+    --mint:#34d399;
+    --gold:#f5b942;
+    --gap:10px;
+    --pad:10px;
+    --bottom-padding:0px;
+    --holo:linear-gradient(115deg,#ff9ecb,#c4b5fd 30%,#7dd3fc 55%,#6ee7b7 78%,#fde68a);
+  }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    color:var(--ink);
+    background-color:#f3effc;
+    /* faint staff-line groups over pearl */
+    background-image:
+      repeating-linear-gradient(to bottom,
+        transparent 0 26px, rgba(167,139,250,.16) 26px 27px,
+        transparent 27px 40px, rgba(125,211,252,.16) 40px 41px,
+        transparent 41px 54px, rgba(255,158,203,.16) 54px 55px,
+        transparent 55px 68px, rgba(110,231,183,.16) 68px 69px,
+        transparent 69px 82px, rgba(167,139,250,.16) 82px 83px,
+        transparent 83px 150px);
+    min-height:100dvh;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  body::before{ /* flowing iridescent wash */
+    content:""; position:fixed; inset:-20%; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(38% 32% at 18% 12%, rgba(255,158,203,.55), transparent 70%),
+      radial-gradient(42% 36% at 85% 8%, rgba(125,211,252,.55), transparent 70%),
+      radial-gradient(46% 40% at 78% 88%, rgba(110,231,183,.5), transparent 70%),
+      radial-gradient(40% 34% at 12% 92%, rgba(196,181,253,.6), transparent 70%),
+      radial-gradient(30% 26% at 52% 48%, rgba(253,230,138,.4), transparent 70%);
+    filter:blur(28px) saturate(1.15);
+    animation:holoDrift 22s ease-in-out infinite alternate;
+  }
+  @keyframes holoDrift{
+    from{ transform:translate(-2%,-1%) rotate(0deg) scale(1); }
+    to{ transform:translate(2%,2%) rotate(4deg) scale(1.07); }
+  }
+  .wrap{
+    position:relative; z-index:1;
+    max-width:480px;
+    margin:0 auto;
+    padding:14px 14px 28px;
+  }
+  .en{ font-size:.74em; font-weight:600; opacity:.72; letter-spacing:.02em; }
+  /* ---------- header ---------- */
+  header{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
+  header > div:first-child{ min-width:0; }
+  h1{
+    font-family:"Noto Serif TC", serif;
+    font-size:clamp(27px, 8vw, 40px);
+    white-space:nowrap;
+    font-weight:900;
+    margin:0;
+    letter-spacing:.02em;
+    line-height:1.1;
+    display:flex; align-items:center; gap:8px;
+  }
+  h1 .h-note{ width:30px; height:40px; flex:none; display:inline-flex; }
+  h1 .h-note svg{ width:100%; height:100%; }
+  h1 .holo-text{
+    background:linear-gradient(100deg,#ec4899,#8b5cf6 32%,#0ea5e9 58%,#10b981 82%,#f59e0b);
+    background-size:220% 100%;
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent; color:transparent;
+    animation:holoSlide 9s ease-in-out infinite alternate;
+    filter:drop-shadow(0 1px 6px rgba(167,139,250,.45));
+  }
+  @keyframes holoSlide{ from{background-position:0% 50%} to{background-position:100% 50%} }
+  .subtitle{ margin:4px 0 0; font-size:13.5px; color:var(--ink-soft); font-weight:500; line-height:1.45; }
+  .subtitle .en{ display:block; font-size:11px; }
+  .scores{ display:flex; gap:8px; flex:none; }
+  .score-box{
+    background:var(--glass);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:1.5px solid var(--glass-border);
+    border-radius:14px;
+    padding:6px 12px 7px;
+    text-align:center;
+    min-width:72px;
+    box-shadow:0 6px 18px rgba(139,92,246,.18), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  .score-box .lab{ font-size:11px; font-weight:700; color:var(--ink-soft); letter-spacing:.08em; white-space:nowrap; }
+  .score-box .lab .en{ letter-spacing:.04em; }
+  .score-box .val{ font-size:21px; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .score-box.best .val{ color:#d97706; }
+
+  /* ---------- target + collection ---------- */
+  .target-bar{
+    margin-top:12px;
+    display:flex; align-items:center; gap:7px; flex-wrap:wrap; row-gap:4px;
+    background:var(--glass);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:1.5px solid var(--glass-border);
+    border-radius:14px;
+    padding:7px 12px;
+    font-size:13.5px; font-weight:700;
+    box-shadow:0 6px 18px rgba(56,189,248,.16), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  .target-bar .mini{ width:20px; height:26px; flex:none; display:inline-flex; }
+  .target-bar .mini svg{ width:100%; height:100%; }
+  .target-bar .arrow{ color:#ec4899; font-weight:900; }
+  .target-bar .spacer{ flex:1; }
+  .target-bar .goal{ color:var(--ink-soft); font-weight:600; font-size:12.5px; }
+  .target-bar > span{ white-space:nowrap; }
+  @media (max-width:480px){
+    .target-bar{ font-size:12.5px; gap:5px; padding:7px 10px; }
+    .target-bar .mini{ width:17px; height:22px; }
+  }
+  .collection{
+    margin-top:8px;
+    display:grid;
+    grid-template-columns:repeat(8, 1fr);
+    gap:6px;
+  }
+  .slot{
+    background:rgba(255,255,255,.4);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    border:1.5px solid rgba(255,255,255,.7);
+    border-radius:12px;
+    padding:5px 2px 4px;
+    text-align:center;
+    opacity:.5;
+    filter:grayscale(.85);
+    transition:opacity .3s, filter .3s, transform .3s;
+  }
+  .slot.got{
+    opacity:1; filter:none;
+    border-color:transparent;
+    background:
+      linear-gradient(rgba(255,255,255,.78), rgba(255,255,255,.62)) padding-box,
+      var(--holo) border-box;
+    box-shadow:0 4px 14px rgba(236,72,153,.25), 0 4px 14px rgba(56,189,248,.22);
+  }
+  .slot .slot-icon{ height:34px; display:flex; align-items:center; justify-content:center; }
+  .slot .slot-icon svg{ height:34px; width:auto; max-width:100%; }
+  .slot .slot-name{ font-size:10px; font-weight:700; color:var(--ink-soft); line-height:1.25; white-space:nowrap; }
+  .slot .slot-en{ font-size:8px; font-weight:600; color:var(--ink-soft); opacity:.75; line-height:1.2; white-space:nowrap; }
+  .slot.got .slot-name{ color:var(--ink); }
+  .slot.just-got{ animation:slotPop .55s ease; }
+  @keyframes slotPop{ 0%{transform:scale(1)} 40%{transform:scale(1.18) rotate(-3deg)} 100%{transform:scale(1)} }
+
+  /* ---------- board ---------- */
+  .board-shell{ position:relative; margin-top:12px; }
+  .board{
+    position:relative;
+    width:min(100%, 452px);
+    aspect-ratio:1/1;
+    margin:0 auto;
+    background:
+      linear-gradient(150deg, rgba(255,255,255,.62), rgba(255,255,255,.28) 55%, rgba(255,255,255,.45)) padding-box,
+      linear-gradient(130deg,#ff9ecb,#c4b5fd 30%,#7dd3fc 55%,#6ee7b7 80%,#fde68a) border-box;
+    border:2.5px solid transparent;
+    border-radius:22px;
+    padding:var(--pad);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:
+      -10px 12px 34px rgba(255,126,182,.35),
+      10px 12px 34px rgba(56,189,248,.32),
+      0 18px 40px rgba(139,92,246,.28),
+      inset 0 1px 0 rgba(255,255,255,.95);
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+    overflow:hidden;
+    cursor:grab;
+  }
+  .board:active{ cursor:grabbing; }
+  .cells{
+    position:absolute; inset:var(--pad);
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    grid-template-rows:repeat(4,1fr);
+    gap:var(--gap);
+  }
+  .cell{
+    background:rgba(255,255,255,.42);
+    border:1px solid rgba(255,255,255,.65);
+    border-radius:14px;
+    box-shadow:inset 0 2px 8px rgba(139,92,246,.14);
+    position:relative;
+  }
+  .cell::after{
+    content:"";
+    position:absolute; left:12%; right:12%; top:50%;
+    border-top:1.5px solid rgba(139,92,246,.18);
+  }
+  .tiles{ position:absolute; inset:var(--pad); }
+  .tile{
+    position:absolute; top:0; left:0;
+    width:calc((100% - 3 * var(--gap)) / 4);
+    height:calc((100% - 3 * var(--gap)) / 4);
+    transition:transform .14s ease-in-out, opacity .14s ease;
+    will-change:transform;
+    z-index:2;
+  }
+  .tile.ghost{ z-index:3; pointer-events:none; }
+  .tile-inner{
+    position:relative;
+    overflow:hidden;
+    width:100%; height:100%;
+    border-radius:14px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:4px 2px 3px;
+    border:1.5px solid rgba(255,255,255,.85);
+    box-shadow:
+      0 5px 14px rgba(90,60,160,.22),
+      inset 0 1.5px 0 rgba(255,255,255,.95),
+      inset 0 -8px 14px rgba(255,255,255,.35);
+  }
+  /* laser-film sheen sweeping across each tile */
+  .tile-inner::after{
+    content:""; position:absolute; top:-30%; bottom:-30%; left:0; width:55%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,.55) 45%, rgba(255,182,232,.4) 60%, transparent);
+    transform:translateX(-180%) skewX(-18deg);
+    animation:sheen 5.2s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes sheen{
+    0%,55%{ transform:translateX(-180%) skewX(-18deg); }
+    85%,100%{ transform:translateX(320%) skewX(-18deg); }
+  }
+  .lvl-1 .tile-inner::after{ animation-delay:.7s; }
+  .lvl-2 .tile-inner::after{ animation-delay:1.4s; }
+  .lvl-3 .tile-inner::after{ animation-delay:2.1s; }
+  .lvl-4 .tile-inner::after{ animation-delay:2.8s; }
+  .lvl-5 .tile-inner::after{ animation-delay:3.5s; }
+  .lvl-6 .tile-inner::after{ animation-delay:4.2s; }
+  .lvl-7 .tile-inner::after, .lvl-8 .tile-inner::after{ animation-duration:3.6s; }
+  .tile-inner svg{ height:58%; width:auto; max-width:88%; flex:none; position:relative; z-index:1; }
+  .tile-label{
+    position:relative; z-index:1;
+    font-size:clamp(10px, 3vw, 12.5px);
+    font-weight:900;
+    line-height:1.15;
+    white-space:nowrap;
+    color:var(--ink);
+    text-align:center;
+  }
+  .tile-label .frac{ font-weight:700; opacity:.6; font-size:.88em; margin-left:2px; }
+  .tile-label .en{ display:block; font-size:8.5px; font-weight:700; opacity:.62; letter-spacing:.03em; }
+  .tile.new .tile-inner{ animation:tileIn .22s ease both; }
+  .tile.merged .tile-inner{ animation:tilePop .3s ease both; }
+  .tile.pending{ opacity:0; }
+  @keyframes tileIn{ 0%{transform:scale(.3); opacity:0} 100%{transform:scale(1); opacity:1} }
+  @keyframes tilePop{
+    0%{ transform:scale(.72); filter:brightness(1.35) saturate(1.5); }
+    45%{ transform:scale(1.15); filter:brightness(1.18) saturate(1.35); }
+    100%{ transform:scale(1); filter:none; }
+  }
+
+  /* iridescent glass tile colours by level */
+  .lvl-0 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,255,255,0) 45%),linear-gradient(150deg,#ddd6fe,#bae6fd); }
+  .lvl-1 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,255,255,0) 45%),linear-gradient(150deg,#a5f3fc,#a7f3d0); box-shadow:0 5px 16px rgba(56,189,248,.35), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .lvl-2 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,255,255,0) 45%),linear-gradient(150deg,#bbf7d0,#fef08a); box-shadow:0 5px 16px rgba(52,211,153,.35), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .lvl-3 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.8),rgba(255,255,255,0) 45%),linear-gradient(150deg,#fde68a,#fda4af); box-shadow:0 5px 18px rgba(245,185,66,.4), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .lvl-4 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,255,255,0) 45%),linear-gradient(150deg,#fda4af,#f0abfc); box-shadow:0 5px 18px rgba(236,72,153,.38), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .lvl-5 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.8),rgba(255,255,255,0) 45%),linear-gradient(150deg,#fbcfe8,#c4b5fd); box-shadow:0 5px 20px rgba(217,70,239,.32), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .lvl-6 .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.85),rgba(255,255,255,0) 45%),linear-gradient(150deg,#e9d5ff,#a5f3fc 55%,#fbcfe8); box-shadow:0 6px 22px rgba(139,92,246,.42), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .lvl-7 .tile-inner{
+    background:
+      linear-gradient(rgba(255,253,250,.88), rgba(255,240,248,.78)) padding-box,
+      linear-gradient(130deg,#ff9ecb,#c4b5fd,#7dd3fc,#6ee7b7,#fde68a) border-box;
+    border:2.5px solid transparent;
+    box-shadow:0 6px 24px rgba(236,72,153,.4), 0 6px 24px rgba(56,189,248,.3), inset 0 1.5px 0 rgba(255,255,255,.95);
+  }
+  .lvl-8 .tile-inner{
+    background:
+      linear-gradient(rgba(255,248,220,.9), rgba(255,236,190,.8)) padding-box,
+      linear-gradient(130deg,#fde68a,#ff9ecb,#c4b5fd,#7dd3fc,#6ee7b7) border-box;
+    border:2.5px solid transparent;
+    box-shadow:0 6px 26px rgba(245,185,66,.55), 0 6px 26px rgba(236,72,153,.3), inset 0 1.5px 0 rgba(255,255,255,.95);
+  }
+  .tile-dot .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.7),rgba(255,255,255,0) 45%),linear-gradient(150deg,#ddd6fe,#f5d0fe); border:2px dashed #8b5cf6; box-shadow:0 5px 16px rgba(139,92,246,.35), inset 0 1.5px 0 rgba(255,255,255,.95); }
+  .tile-rest .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.65),rgba(255,255,255,0) 45%),linear-gradient(150deg,#e2e0ef,#cfcbe4); border-color:rgba(255,255,255,.75); }
+  .tile-rest .tile-label{ color:#5d5480; }
+
+  /* floating score / combo */
+  .float-score{
+    position:absolute; z-index:6; pointer-events:none;
+    font-weight:900; font-size:16px; color:#9333ea;
+    text-shadow:0 1px 0 #fff, 0 2px 10px rgba(236,72,153,.45);
+    transform:translate(-50%,-50%);
+    animation:floatUp .8s ease-out both;
+    white-space:nowrap;
+  }
+  @keyframes floatUp{ 0%{opacity:0; margin-top:6px} 20%{opacity:1} 100%{opacity:0; margin-top:-34px} }
+  .combo-toast{
+    position:absolute; left:50%; top:14px; transform:translateX(-50%) scale(.8);
+    z-index:7; pointer-events:none;
+    background:linear-gradient(95deg,#f472b6,#a78bfa 45%,#38bdf8 80%,#34d399);
+    color:#fff; font-weight:900; font-size:16px; letter-spacing:.04em;
+    text-shadow:0 1px 3px rgba(90,40,140,.45);
+    padding:7px 18px; border-radius:999px;
+    border:1.5px solid rgba(255,255,255,.8);
+    box-shadow:0 8px 22px rgba(167,139,250,.5), inset 0 1px 0 rgba(255,255,255,.8);
+    opacity:0; transition:opacity .18s, transform .18s;
+    white-space:nowrap;
+  }
+  .combo-toast.show{ opacity:1; transform:translateX(-50%) scale(1); }
+
+  /* overlays */
+  .overlay{
+    position:absolute; inset:0; z-index:10;
+    background:linear-gradient(160deg, rgba(255,240,250,.9), rgba(238,242,255,.88) 55%, rgba(236,253,245,.9));
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    border-radius:20px;
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:20px;
+    overflow:hidden;
+  }
+  .overlay.show{ display:flex; animation:overlayIn .25s ease both; }
+  @keyframes overlayIn{ from{opacity:0} to{opacity:1} }
+  .overlay .big-daishu{ width:118px; margin:0 auto; animation:daishuBounce .7s ease infinite alternate; filter:drop-shadow(0 8px 18px rgba(236,72,153,.35)); }
+  .overlay .big-daishu svg{ width:100%; height:auto; display:block; }
+  @keyframes daishuBounce{ from{transform:translateY(0) rotate(-2deg)} to{transform:translateY(-10px) rotate(2deg)} }
+  .overlay h2{
+    font-family:"Noto Serif TC", serif;
+    font-size:29px; font-weight:900; margin:8px 0 2px; line-height:1.25;
+    background:linear-gradient(100deg,#ec4899,#8b5cf6 40%,#0ea5e9 75%,#10b981);
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent; color:transparent;
+  }
+  .overlay h2 .en{ display:block; font-family:"Noto Sans TC", sans-serif; font-size:15px; font-weight:800; opacity:.85; }
+  .overlay p{ margin:4px 0 14px; font-size:14.5px; color:var(--ink-soft); font-weight:500; line-height:1.6; }
+  .overlay p .en{ display:block; font-size:12px; margin-top:2px; }
+  .overlay .final-score{ font-size:17px; font-weight:900; color:var(--ink); }
+  .confetti-note{
+    position:absolute; top:-44px; z-index:11; pointer-events:none;
+    animation:noteFall linear both;
+  }
+  @keyframes noteFall{
+    0%{ transform:translateY(0) rotate(0deg); opacity:0; }
+    8%{ opacity:1; }
+    100%{ transform:translateY(560px) rotate(var(--spin, 300deg)); opacity:.9; }
+  }
+
+  /* ---------- controls ---------- */
+  .controls{
+    margin-top:14px;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  }
+  button{
+    font-family:inherit;
+    min-height:42px;
+    border-radius:999px;
+    border:1.5px solid var(--glass-border);
+    background:var(--glass);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    color:var(--ink);
+    font-size:14.5px; font-weight:800;
+    padding:8px 18px;
+    cursor:pointer;
+    box-shadow:0 5px 16px rgba(139,92,246,.2), inset 0 1px 0 rgba(255,255,255,.9);
+    transition:transform .08s, box-shadow .08s;
+  }
+  button .en{ font-size:.78em; }
+  button:active{ transform:translateY(2px); box-shadow:0 2px 8px rgba(139,92,246,.2), inset 0 1px 0 rgba(255,255,255,.9); }
+  button.primary{
+    background:linear-gradient(100deg,#f472b6,#a78bfa 50%,#38bdf8);
+    border-color:rgba(255,255,255,.85); color:#fff;
+    text-shadow:0 1px 3px rgba(90,40,140,.4);
+    box-shadow:0 6px 20px rgba(236,72,153,.38), 0 6px 20px rgba(56,189,248,.3), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  button.primary:active{ box-shadow:0 2px 10px rgba(236,72,153,.35), inset 0 1px 0 rgba(255,255,255,.8); }
+  .hint{ font-size:12.5px; color:var(--ink-soft); font-weight:500; margin-left:auto; text-align:right; line-height:1.5; }
+  .hint .en{ font-size:11px; }
+
+  /* ---------- help ---------- */
+  details.help{
+    margin-top:16px;
+    background:var(--glass);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:1.5px solid var(--glass-border);
+    border-radius:16px;
+    box-shadow:0 6px 18px rgba(139,92,246,.16), inset 0 1px 0 rgba(255,255,255,.9);
+    overflow:hidden;
+  }
+  details.help summary{
+    cursor:pointer;
+    font-weight:900; font-size:15px;
+    padding:13px 16px;
+    min-height:44px;
+    list-style:none;
+    display:flex; align-items:center; gap:8px;
+  }
+  details.help summary::-webkit-details-marker{ display:none; }
+  details.help summary .chev{ margin-left:auto; color:#ec4899; transition:transform .2s; font-size:13px; }
+  details.help[open ] summary .chev{ transform:rotate(180deg); }
+  .help-body{ padding:0 16px 16px; font-size:14px; line-height:1.75; color:#4c3f6e; }
+  .help-body p{ margin:8px 0; }
+  .help-body .en-p{ font-size:12.5px; color:var(--ink-soft); line-height:1.6; margin-top:-4px; }
+  .help-body b{ color:var(--ink); }
+  .chain{
+    display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 2px;
+    background:rgba(255,255,255,.5); border:1px solid rgba(255,255,255,.8); border-radius:12px;
+    padding:10px 10px 6px; margin:10px 0;
+  }
+  .chain .step{ text-align:center; width:56px; }
+  .chain .step svg{ height:38px; width:auto; max-width:100%; }
+  .chain .step .nm{ font-size:10.5px; font-weight:700; color:var(--ink); line-height:1.3; }
+  .chain .step .nm-en{ font-size:8.5px; font-weight:600; color:var(--ink-soft); line-height:1.3; }
+  .chain .step .nm-frac{ font-size:9.5px; font-weight:700; color:#9333ea; line-height:1.3; }
+  .chain .arr{ color:#ec4899; font-weight:900; font-size:13px; padding-top:12px; }
+  .rule-list{ margin:8px 0; padding-left:1.25em; }
+  .rule-list li{ margin:7px 0; }
+  .rule-list .en{ display:block; font-size:12px; line-height:1.55; }
+  .sr-only{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+  }
+  @media (max-width:380px){
+    :root{ --gap:8px; --pad:8px; }
+    .score-box{ min-width:64px; padding:5px 9px 6px; }
+    .slot .slot-icon{ height:28px; }
+    .slot .slot-icon svg{ height:28px; }
+    .slot .slot-name{ font-size:9px; }
+    .slot .slot-en{ font-size:7.5px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .tile{ transition:none; }
+    .tile.new .tile-inner, .tile.merged .tile-inner, .tile-inner::after,
+    .overlay .big-daishu, .slot.just-got, .float-score, h1 .holo-text, body::before{ animation:none; }
+    .confetti-note{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="h-note" id="titleNote" aria-hidden="true"></span><span class="holo-text">音符 2048</span></h1>
+      <p class="subtitle">兩個相同音符相撞，合出時值兩倍的音符
+        <span class="en">Note 2048 · Merge two matching notes to double the value</span>
+      </p>
+    </div>
+    <div class="scores">
+      <div class="score-box"><div class="lab">分數 <span class="en">Score</span></div><div class="val" id="scoreVal">0</div></div>
+      <div class="score-box best"><div class="lab">最高分 <span class="en">Best</span></div><div class="val" id="bestVal">0</div></div>
+    </div>
+  </header>
+
+  <div class="target-bar" aria-label="目前目標 Current goal">
+    <span>最高 <span class="en">Highest</span></span>
+    <span class="mini" id="curMini"></span>
+    <span id="curName">32分音符</span>
+    <span class="arrow">→</span>
+    <span>下一目標 <span class="en">Next Goal</span></span>
+    <span class="mini" id="nextMini"></span>
+    <span id="nextName">16分音符</span>
+    <span class="spacer"></span>
+    <span class="goal">終點：戴鼠 <span class="en">Goal: Dai Shu</span></span>
+  </div>
+
+  <div class="collection" id="collection" aria-label="音符圖鑑 Note Collection"></div>
+
+  <div class="board-shell">
+    <div class="board" id="board" role="application" aria-label="音符 2048 棋盤，滑動或用方向鍵移動音符。Note 2048 board — swipe or use arrow keys to move the notes.">
+      <div class="cells" id="cells"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="combo-toast" id="comboToast"></div>
+      <div class="overlay" id="overlay">
+        <div id="overlayArt"></div>
+        <h2 id="overlayTitle"></h2>
+        <p id="overlayText"></p>
+        <button class="primary" id="overlayBtn" type="button">繼續玩 <span class="en">Keep Playing</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="restartBtn" type="button">重新開始 <span class="en">Restart</span></button>
+    <button id="soundBtn" type="button" aria-pressed="true">音效：開 <span class="en">Sound: On</span></button>
+    <div class="hint">滑動棋盤，或用方向鍵 / WASD<br><span class="en">Swipe, or use arrow keys / WASD</span></div>
+  </div>
+
+  <details class="help">
+    <summary>玩法說明 <span class="en">How to Play</span><span class="chev">▼</span></summary>
+    <div class="help-body">
+      <p>滑動（或方向鍵 / WASD）讓所有音符往同一個方向移動，<b>兩個相同的音符相撞會合併</b>，變成時值兩倍的音符。每移動一次，棋盤會隨機多一個小音符。棋盤滿了又沒有任何可以合併的音符，遊戲就結束。</p>
+      <p class="en-p">Swipe (or use arrow keys / WASD) to slide every note in one direction. <b>Two matching notes merge</b> into a note worth twice as much. After each move, a new small note appears. The game ends when the board is full and nothing can merge.</p>
+      <div class="chain" id="chain"></div>
+      <p>一路合到<b>倍全音符</b>之後，再把<b>兩個倍全音符</b>合起來——就會得到<b>戴鼠</b>！兩個戴鼠再合併，就是大勝利，成為戴皇冠的<b>戴鼠女王</b>，還可以繼續衝分。</p>
+      <p class="en-p">Merge all the way up to the <b>Breve (Double Whole Note)</b>, then combine <b>two Breves</b> — and you get <b>Dai Shu</b>! Merge two Dai Shus for the grand victory: crowned <b>Queen Dai Shu</b>. Then keep chasing a higher score.</p>
+      <ul class="rule-list">
+        <li><b>附點方塊「·」</b>：偶爾出現的幸運方塊。跟任何音符合併，都能讓那個音符直接升一級；兩個附點合併，會變成一個 8 分音符。
+          <span class="en"><b>Dot tile</b>: a lucky tile that appears now and then. Merge it with any note to raise that note one level; two Dots merge into an Eighth Note.</span></li>
+        <li><b>休止符方塊</b>：偶爾出現的障礙，不能跟音符合併，會佔住格子。但兩個休止符相撞會互相抵消、消失，空出位置。
+          <span class="en"><b>Rest tile</b>: an occasional obstacle that can't merge with notes and blocks a cell. But two Rests cancel each other out and disappear, freeing up space.</span></li>
+        <li><b>漸強 Combo</b>：一步之內同時合併 3 組以上，觸發「漸強！」，每多合併一組額外 +25 分。
+          <span class="en"><b>Crescendo Combo</b>: merge 3 or more pairs in a single move to trigger a Crescendo — each extra merge adds +25 points.</span></li>
+        <li><b>分數</b>：合併得到的音符時值總和，32 分音符 = 1 分，倍全音符 = 64 分，戴鼠 = 256 分。合併的音符越高，彈出的音高也越高。
+          <span class="en"><b>Score</b>: the total value of the notes you create — Thirty-second Note = 1, Breve = 64, Dai Shu = 256. Higher merges also play higher pitches.</span></li>
+        <li><b>圖鑑</b>：上方圖鑑會亮起你曾經合出過的音符，看看能不能全部集齊。
+          <span class="en"><b>Collection</b>: the row above lights up every note you've created. Can you collect them all?</span></li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="sr-only" aria-live="polite" id="liveRegion"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= 資料 Data ================= */
+  var LEVELS = [
+    { name:"32分音符", en:"Thirty-second Note",        enShort:"32nd Note",  short:"32分",   frac:"1/32", score:1,    pitch:523.25 },
+    { name:"16分音符", en:"Sixteenth Note",            enShort:"16th Note",  short:"16分",   frac:"1/16", score:2,    pitch:587.33 },
+    { name:"8分音符",  en:"Eighth Note",               enShort:"8th Note",   short:"8分",    frac:"1/8",  score:4,    pitch:659.25 },
+    { name:"4分音符",  en:"Quarter Note",              enShort:"Quarter",    short:"4分",    frac:"1/4",  score:8,    pitch:783.99 },
+    { name:"2分音符",  en:"Half Note",                 enShort:"Half",       short:"2分",    frac:"1/2",  score:16,   pitch:880.00 },
+    { name:"全音符",   en:"Whole Note",                enShort:"Whole",      short:"全音符", frac:"1",    score:32,   pitch:1046.50 },
+    { name:"倍全音符", en:"Breve / Double Whole Note", enShort:"Breve",      short:"倍全",   frac:"2",    score:64,   pitch:1174.66 },
+    { name:"戴鼠",     en:"Dai Shu",                   enShort:"Dai Shu",    short:"戴鼠",   frac:"★",    score:256,  pitch:1318.51 },
+    { name:"戴鼠女王", en:"Queen Dai Shu",             enShort:"Queen",      short:"戴鼠女王", frac:"★★", score:1024, pitch:1567.98 }
+  ];
+
+  /* ================= SVG 圖形 Artwork ================= */
+  function noteSVG(level, inkOverride){
+    // viewBox 0 0 64 84 ; 符頭中心約 (25,64)
+    var INK = inkOverride || "#3d2c5e";
+    var hollowFill = "rgba(255,255,255,.5)";
+    var head, stem = "", extra = "";
+    var solid = level <= 3;
+    if (level === 5){ // 全音符 Whole Note：空心符頭、無符幹
+      head = '<ellipse cx="32" cy="46" rx="17" ry="11.5" transform="rotate(-16 32 46)" fill="'+hollowFill+'" stroke="'+INK+'" stroke-width="4.5"/>' +
+             '<ellipse cx="32" cy="46" rx="8.5" ry="4.6" transform="rotate(-16 32 46)" fill="'+INK+'" opacity="0.18"/>';
+      return '<svg viewBox="0 0 64 84" aria-hidden="true">' + head + '</svg>';
+    }
+    if (level === 6){ // 倍全音符 Breve：空心符頭、兩側直線
+      head = '<line x1="9" y1="30" x2="9" y2="62" stroke="'+INK+'" stroke-width="4.5" stroke-linecap="round"/>' +
+             '<line x1="55" y1="30" x2="55" y2="62" stroke="'+INK+'" stroke-width="4.5" stroke-linecap="round"/>' +
+             '<ellipse cx="32" cy="46" rx="16" ry="11" transform="rotate(-16 32 46)" fill="'+hollowFill+'" stroke="'+INK+'" stroke-width="4.5"/>';
+      return '<svg viewBox="0 0 64 84" aria-hidden="true">' + head + '</svg>';
+    }
+    // 有符幹的音符 (0~4)
+    head = '<ellipse cx="24" cy="65" rx="12.5" ry="8.6" transform="rotate(-18 24 65)" fill="' +
+           (solid ? INK : hollowFill) + '" stroke="'+INK+'" stroke-width="' + (solid ? 1.5 : 4) + '"/>';
+    stem = '<rect x="34.2" y="13" width="3.6" height="52" rx="1.6" fill="'+INK+'"/>';
+    if (level === 2){ // 8分 Eighth：一條旗
+      extra = '<path d="M37.5 13 C 50 17, 54 27, 50 40 C 53 28, 47 21, 37.5 20 Z" fill="'+INK+'"/>';
+    } else if (level === 1){ // 16分 Sixteenth：兩條符槓
+      extra = '<path d="M37.5 13 L55 18.5 L55 25.5 L37.5 20 Z" fill="'+INK+'"/>' +
+              '<path d="M37.5 26 L55 31.5 L55 38.5 L37.5 33 Z" fill="'+INK+'"/>';
+    } else if (level === 0){ // 32分 Thirty-second：三條符槓
+      extra = '<path d="M37.5 11 L55 16 L55 22 L37.5 17 Z" fill="'+INK+'"/>' +
+              '<path d="M37.5 22.5 L55 27.5 L55 33.5 L37.5 28.5 Z" fill="'+INK+'"/>' +
+              '<path d="M37.5 34 L55 39 L55 45 L37.5 40 Z" fill="'+INK+'"/>';
+    }
+    return '<svg viewBox="0 0 64 84" aria-hidden="true">' + stem + extra + head + '</svg>';
+  }
+
+  function daiShuSVG(big){
+    // 戴鼠 Dai Shu：奶茶米色袋鼠，白色黑波點長裙
+    var fur = "#d9b48f", furDark = "#c49a6c", cream = "#f7e8d2", pink = "#f2a7bb";
+    var dots = "";
+    var dotPos = [[34,86],[48,92],[62,86],[40,102],[56,104],[70,100],[30,104],[48,116],[64,116],[38,118]];
+    for (var i=0;i<dotPos.length;i++){
+      dots += '<circle cx="'+dotPos[i][0]+'" cy="'+dotPos[i][1]+'" r="3.1" fill="#3a2a30"/>';
+    }
+    var crown = big ?
+      '<path d="M34 16 L40 4 L48 13 L56 4 L62 16 L60 22 L36 22 Z" fill="#ffc53d" stroke="#d99a26" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle cx="48" cy="17" r="2.6" fill="#e75480"/>' : "";
+    return '<svg viewBox="0 0 96 132" aria-hidden="true">' +
+      // 尾巴 tail
+      '<path d="M66 112 C 84 116, 90 126, 88 130 C 78 128, 66 124, 60 118 Z" fill="'+furDark+'"/>' +
+      // 耳朵 ears
+      '<ellipse cx="33" cy="22" rx="8" ry="19" transform="rotate(-14 33 22)" fill="'+fur+'"/>' +
+      '<ellipse cx="63" cy="22" rx="8" ry="19" transform="rotate(14 63 22)" fill="'+fur+'"/>' +
+      '<ellipse cx="33.5" cy="24" rx="4" ry="12.5" transform="rotate(-14 33.5 24)" fill="'+pink+'"/>' +
+      '<ellipse cx="62.5" cy="24" rx="4" ry="12.5" transform="rotate(14 62.5 24)" fill="'+pink+'"/>' +
+      crown +
+      // 頭 head
+      '<ellipse cx="48" cy="46" rx="21" ry="19" fill="'+fur+'"/>' +
+      // 口鼻 muzzle
+      '<ellipse cx="48" cy="56" rx="11.5" ry="8.5" fill="'+cream+'"/>' +
+      '<ellipse cx="48" cy="51.5" rx="4.6" ry="3.4" fill="#8a4b5c"/>' +
+      '<path d="M48 55 Q48 59 43.5 59.5 M48 55 Q48 59 52.5 59.5" stroke="#8a4b5c" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+      // 眼睛 eyes
+      '<circle cx="39" cy="43" r="3.1" fill="#33222a"/><circle cx="57" cy="43" r="3.1" fill="#33222a"/>' +
+      '<circle cx="40.1" cy="41.9" r="1.1" fill="#fff"/><circle cx="58.1" cy="41.9" r="1.1" fill="#fff"/>' +
+      // 腮紅 blush
+      '<ellipse cx="32.5" cy="52" rx="4.4" ry="2.8" fill="'+pink+'" opacity="0.75"/>' +
+      '<ellipse cx="63.5" cy="52" rx="4.4" ry="2.8" fill="'+pink+'" opacity="0.75"/>' +
+      // 長裙（白底黑波點）long polka-dot dress
+      '<path d="M38 66 Q48 61 58 66 L74 122 Q48 130 22 122 Z" fill="#fffdf7" stroke="#e5d5c8" stroke-width="1.6"/>' +
+      dots +
+      // 領口 collar
+      '<path d="M40 65 Q48 71 56 65 Q48 63.5 40 65 Z" fill="'+pink+'"/>' +
+      // 手臂 arms
+      '<path d="M39 70 Q29 78 28 88" stroke="'+furDark+'" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
+      '<path d="M57 70 Q67 78 68 88" stroke="'+furDark+'" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
+      // 腳（裙襬下露出一半）feet peeking under the hem
+      '<ellipse cx="36" cy="127" rx="9" ry="4.2" fill="'+furDark+'"/>' +
+      '<ellipse cx="60" cy="127" rx="9" ry="4.2" fill="'+furDark+'"/>' +
+      '</svg>';
+  }
+
+  function dotSVG(){
+    return '<svg viewBox="0 0 64 84" aria-hidden="true">' +
+      '<circle cx="32" cy="40" r="11" fill="#8b5cf6"/>' +
+      '<circle cx="28" cy="36" r="3.6" fill="#ffffff"/></svg>';
+  }
+  function restSVG(){
+    // 8分休止符 Eighth Rest：圓點加斜線
+    return '<svg viewBox="0 0 64 84" aria-hidden="true">' +
+      '<ellipse cx="27" cy="30" rx="9.5" ry="7" transform="rotate(-24 27 30)" fill="#7a6fa3"/>' +
+      '<path d="M36 26 C 30 42, 26 56, 20 72" stroke="#7a6fa3" stroke-width="5.5" fill="none" stroke-linecap="round"/></svg>';
+  }
+  function tileArt(tile){
+    if (tile.type === "dot") return dotSVG();
+    if (tile.type === "rest") return restSVG();
+    if (tile.level === 7) return daiShuSVG(false);
+    if (tile.level === 8) return daiShuSVG(true);
+    return noteSVG(tile.level);
+  }
+  function tileLabel(tile){
+    if (tile.type === "dot") return '附點<span class="frac">升一級</span><span class="en">Dot · Level Up</span>';
+    if (tile.type === "rest") return '休止符<span class="frac">障礙</span><span class="en">Rest · Blocker</span>';
+    var L = LEVELS[tile.level];
+    return L.short + '<span class="frac">' + L.frac + '</span><span class="en">' + L.enShort + '</span>';
+  }
+  function tileClass(tile){
+    if (tile.type === "dot") return "tile tile-dot";
+    if (tile.type === "rest") return "tile tile-rest";
+    return "tile lvl-" + tile.level;
+  }
+
+  /* ================= 狀態 State ================= */
+  var SIZE = 4;
+  var tiles = [];          // {id,r,c,type:'note'|'dot'|'rest',level}
+  var nextId = 1;
+  var score = 0, best = 0;
+  var collected = {};      // 圖鑑 Collection：曾經合出過的等級（本局跨重開保留）
+  var gotDaiShu = false, gotBig = false, gameOver = false;
+  var animating = false;
+  var soundOn = true;
+  var els = {};            // id -> DOM element
+
+  var boardEl = document.getElementById("board");
+  var tilesEl = document.getElementById("tiles");
+  var scoreEl = document.getElementById("scoreVal");
+  var bestEl  = document.getElementById("bestVal");
+  var liveEl  = document.getElementById("liveRegion");
+  var overlayEl = document.getElementById("overlay");
+  var comboEl = document.getElementById("comboToast");
+
+  /* 背景格子 background cells */
+  (function(){
+    var cells = document.getElementById("cells");
+    for (var i=0;i<SIZE*SIZE;i++){
+      var d = document.createElement("div");
+      d.className = "cell";
+      cells.appendChild(d);
+    }
+  })();
+
+  document.getElementById("titleNote").innerHTML = noteSVG(2, "#a855f7");
+
+  /* 圖鑑 Collection */
+  var slotEls = [];
+  (function(){
+    var box = document.getElementById("collection");
+    for (var lv=0; lv<=7; lv++){
+      var s = document.createElement("div");
+      s.className = "slot";
+      var icon = lv === 7 ? daiShuSVG(false) : noteSVG(lv, "#5b4a86");
+      s.innerHTML = '<div class="slot-icon">' + icon + '</div>' +
+        '<div class="slot-name">' + LEVELS[lv].short + '</div>' +
+        '<div class="slot-en">' + LEVELS[lv].enShort + '</div>';
+      box.appendChild(s);
+      slotEls.push(s);
+    }
+  })();
+
+  /* 說明區進化鏈 evolution chain in How to Play */
+  (function(){
+    var chain = document.getElementById("chain");
+    var html = "";
+    for (var lv=0; lv<=7; lv++){
+      if (lv>0) html += '<span class="arr">→</span>';
+      var icon = lv === 7 ? daiShuSVG(false) : noteSVG(lv, "#5b4a86");
+      html += '<span class="step">' + icon +
+        '<div class="nm">' + LEVELS[lv].name + '</div>' +
+        '<div class="nm-en">' + LEVELS[lv].en + '</div>' +
+        '<div class="nm-frac">' + LEVELS[lv].frac + '</div></span>';
+    }
+    chain.innerHTML = html;
+  })();
+
+  /* ================= 音效 Sound（音樂盒式合成音 music-box synth） ================= */
+  var audioCtx = null;
+  function ensureAudio(){
+    if (!soundOn) return null;
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }catch(e){ return null; }
+  }
+  function playTone(freq, when, dur, vol){
+    var ctx = ensureAudio(); if (!ctx) return;
+    var t = ctx.currentTime + (when || 0);
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "triangle"; osc.frequency.value = freq;
+    var osc2 = ctx.createOscillator(), g2 = ctx.createGain();
+    osc2.type = "sine"; osc2.frequency.value = freq * 2;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol || 0.16, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.5));
+    g2.gain.setValueAtTime(0, t);
+    g2.gain.linearRampToValueAtTime((vol || 0.16) * 0.35, t + 0.01);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.5) * 0.6);
+    osc.connect(g).connect(ctx.destination);
+    osc2.connect(g2).connect(ctx.destination);
+    osc.start(t); osc.stop(t + (dur || 0.5) + 0.05);
+    osc2.start(t); osc2.stop(t + (dur || 0.5) + 0.05);
+  }
+  function playMerge(level){
+    playTone(LEVELS[Math.min(level,8)].pitch, 0, 0.55, 0.16);
+  }
+  function playFanfare(big){
+    var notes = big ? [523.25,659.25,783.99,1046.5,1318.51,1567.98] : [659.25,783.99,1046.5,1318.51];
+    for (var i=0;i<notes.length;i++) playTone(notes[i], i*0.11, 0.7, 0.17);
+  }
+
+  /* ================= 棋盤邏輯 Board logic ================= */
+  function emptyCells(){
+    var occ = {}, out = [];
+    tiles.forEach(function(t){ occ[t.r+","+t.c] = true; });
+    for (var r=0;r<SIZE;r++) for (var c=0;c<SIZE;c++)
+      if (!occ[r+","+c]) out.push({r:r,c:c});
+    return out;
+  }
+  function spawnTile(initial){
+    var empties = emptyCells();
+    if (!empties.length) return null;
+    var pos = empties[Math.floor(Math.random()*empties.length)];
+    var tile;
+    if (initial){
+      tile = { type:"note", level: Math.random() < 0.9 ? 0 : 1 };
+    } else {
+      var roll = Math.random();
+      if (roll < 0.04) tile = { type:"dot", level:-1 };
+      else if (roll < 0.07) tile = { type:"rest", level:-1 };
+      else tile = { type:"note", level: Math.random() < 0.9 ? 0 : 1 };
+    }
+    tile.id = nextId++; tile.r = pos.r; tile.c = pos.c; tile.isNew = true;
+    tiles.push(tile);
+    if (tile.type === "note") markCollected(tile.level);
+    return tile;
+  }
+
+  function canMerge(a, b){
+    if (a.type === "rest" && b.type === "rest") return true;
+    if (a.type === "dot" && b.type === "dot") return true;
+    if ((a.type === "dot" && b.type === "note") || (a.type === "note" && b.type === "dot")) return true;
+    if (a.type === "note" && b.type === "note" && a.level === b.level) return true;
+    return false;
+  }
+  // 回傳 {type, level, gain, event} ; type null = 抵消失 cancelled
+  function mergeResult(a, b){
+    if (a.type === "rest" && b.type === "rest")
+      return { type:null, level:-1, gain:0, event:"restCancel" };
+    if (a.type === "dot" && b.type === "dot")
+      return { type:"note", level:2, gain:LEVELS[2].score, event:"dotDot" };
+    if (a.type === "dot" || b.type === "dot"){
+      var note = a.type === "note" ? a : b;
+      var lv = Math.min(note.level + 1, 8);
+      return { type:"note", level:lv, gain:LEVELS[lv].score, event:"dotUp" };
+    }
+    var nl = Math.min(a.level + 1, 8);
+    return { type:"note", level:nl, gain:LEVELS[nl].score, event:"merge" };
+  }
+
+  function gridMap(){
+    var g = [];
+    for (var r=0;r<SIZE;r++){ g.push([null,null,null,null]); }
+    tiles.forEach(function(t){ g[t.r][t.c] = t; });
+    return g;
+  }
+  function hasAnyMove(){
+    if (emptyCells().length) return true;
+    var g = gridMap();
+    for (var r=0;r<SIZE;r++) for (var c=0;c<SIZE;c++){
+      var t = g[r][c]; if (!t) continue;
+      if (c+1<SIZE && g[r][c+1] && canMerge(t, g[r][c+1])) return true;
+      if (r+1<SIZE && g[r+1][c] && canMerge(t, g[r+1][c])) return true;
+    }
+    return false;
+  }
+  function currentMaxLevel(){
+    var m = -1;
+    tiles.forEach(function(t){ if (t.type==="note" && t.level>m) m=t.level; });
+    return m;
+  }
+
+  /* ================= 渲染 Render ================= */
+  function transformFor(r, c){
+    return "translate(calc(" + c + " * (100% + var(--gap))), calc(" + r + " * (100% + var(--gap))))";
+  }
+  function makeTileEl(tile){
+    var el = document.createElement("div");
+    el.className = tileClass(tile) + (tile.isNew ? " new" : "") + (tile.justMerged ? " merged" : "") + (tile.pending ? " pending" : "");
+    el.style.transform = transformFor(tile.r, tile.c);
+    el.innerHTML = '<div class="tile-inner">' + tileArt(tile) +
+      '<div class="tile-label">' + tileLabel(tile) + '</div></div>';
+    el.dataset.key = tile.type + ":" + tile.level;
+    return el;
+  }
+  function render(){
+    var seen = {};
+    tiles.forEach(function(tile){
+      seen[tile.id] = true;
+      var el = els[tile.id];
+      if (!el){
+        el = makeTileEl(tile);
+        els[tile.id] = el;
+        tilesEl.appendChild(el);
+      } else {
+        el.style.transform = transformFor(tile.r, tile.c);
+        var key = tile.type + ":" + tile.level;
+        if (el.dataset.key !== key){
+          el.className = tileClass(tile);
+          el.innerHTML = '<div class="tile-inner">' + tileArt(tile) +
+            '<div class="tile-label">' + tileLabel(tile) + '</div></div>';
+          el.dataset.key = key;
+        }
+        el.classList.toggle("pending", !!tile.pending);
+        if (tile.justMerged){
+          el.classList.remove("merged");
+          void el.offsetWidth;
+          el.classList.add("merged");
+        }
+      }
+      tile.isNew = false;
+      tile.justMerged = false;
+    });
+    Object.keys(els).forEach(function(id){
+      if (!seen[id]){ els[id].remove(); delete els[id]; }
+    });
+    scoreEl.textContent = score;
+    if (score > best) best = score;
+    bestEl.textContent = best;
+    updateTargetBar();
+  }
+  function nameHTML(level){
+    return LEVELS[level].name + ' <span class="en">' + LEVELS[level].en + '</span>';
+  }
+  function updateTargetBar(){
+    var m = Math.max(currentMaxLevel(), 0);
+    document.getElementById("curMini").innerHTML = m >= 7 ? daiShuSVG(m===8) : noteSVG(m, "#5b4a86");
+    document.getElementById("curName").innerHTML = nameHTML(m);
+    var nEl = document.getElementById("nextName"), nMini = document.getElementById("nextMini");
+    if (m >= 8){
+      nMini.innerHTML = daiShuSVG(true);
+      nEl.innerHTML = '已登頂，衝分吧！ <span class="en">Top reached — chase the score!</span>';
+    } else {
+      nMini.innerHTML = (m+1) >= 7 ? daiShuSVG(false) : noteSVG(m+1, "#5b4a86");
+      nEl.innerHTML = nameHTML(m+1);
+    }
+  }
+  function markCollected(level){
+    if (level < 0 || level > 7) return;
+    if (!collected[level]){
+      collected[level] = true;
+      var s = slotEls[level];
+      if (s){
+        s.classList.add("got", "just-got");
+        setTimeout(function(){ s.classList.remove("just-got"); }, 600);
+      }
+    }
+  }
+  function floatScore(r, c, text){
+    var boardW = boardEl.clientWidth;
+    var pad = parseFloat(getComputedStyle(boardEl).paddingLeft) || 10;
+    var gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gap")) || 10;
+    var cell = (boardW - pad*2 - gap*3) / 4;
+    var el = document.createElement("div");
+    el.className = "float-score";
+    el.textContent = text;
+    el.style.left = (pad + c*(cell+gap) + cell/2) + "px";
+    el.style.top = (pad + r*(cell+gap) + cell/2) + "px";
+    boardEl.appendChild(el);
+    setTimeout(function(){ el.remove(); }, 850);
+  }
+  var comboTimer = null;
+  function showCombo(text){
+    comboEl.textContent = text;
+    comboEl.classList.add("show");
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(function(){ comboEl.classList.remove("show"); }, 1300);
+  }
+  function announce(msg){ liveEl.textContent = msg; }
+
+  /* ================= 移動 Move ================= */
+  function move(dr, dc){
+    if (animating || gameOver || overlayEl.classList.contains("show")) return;
+    ensureAudio();
+    var g = gridMap();
+    var rows = [0,1,2,3], cols = [0,1,2,3];
+    if (dr === 1) rows.reverse();
+    if (dc === 1) cols.reverse();
+    var mergedThisTurn = {};
+    var ghosts = [];       // 滑向合併點後消失的方塊 tiles sliding into a merge
+    var pendingTiles = []; // 合併產生的新方塊（動畫後彈出）merged tiles popping in after
+    var moved = false, merges = 0, gained = 0;
+    var events = [];
+
+    rows.forEach(function(r){
+      cols.forEach(function(c){
+        var tile = g[r][c];
+        if (!tile) return;
+        // 找最遠空格與下一個佔據者 find farthest empty cell and next occupant
+        var fr = r, fc = c;
+        while (true){
+          var nr = fr + dr, nc = fc + dc;
+          if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) break;
+          if (g[nr][nc]) break;
+          fr = nr; fc = nc;
+        }
+        var br = fr + dr, bc = fc + dc;
+        var target = (br>=0 && br<SIZE && bc>=0 && bc<SIZE) ? g[br][bc] : null;
+        if (target && !mergedThisTurn[target.id] && canMerge(tile, target)){
+          // 合併 merge
+          var res = mergeResult(tile, target);
+          merges++; gained += res.gain; moved = true;
+          g[r][c] = null;
+          tiles = tiles.filter(function(t){ return t.id !== tile.id && t.id !== target.id; });
+          ghosts.push({ tile:tile, toR:br, toC:bc });
+          ghosts.push({ tile:target, toR:br, toC:bc, stay:true });
+          if (res.type){
+            var nt = { id:nextId++, r:br, c:bc, type:res.type, level:res.level,
+                       justMerged:true, pending:true };
+            tiles.push(nt);
+            g[br][bc] = nt;
+            mergedThisTurn[nt.id] = true;
+            pendingTiles.push(nt);
+            if (res.type === "note"){
+              markCollected(res.level);
+              events.push({ kind:"merge", level:res.level, r:br, c:bc, gain:res.gain });
+            }
+          } else {
+            g[br][bc] = null;
+            events.push({ kind:"restCancel", r:br, c:bc, gain:0 });
+          }
+        } else if (fr !== r || fc !== c){
+          g[r][c] = null;
+          tile.r = fr; tile.c = fc;
+          g[fr][fc] = tile;
+          moved = true;
+        }
+      });
+    });
+
+    if (!moved) return;
+    animating = true;
+
+    // Combo 漸強加分 Crescendo bonus
+    var comboBonus = 0;
+    if (merges >= 3) comboBonus = (merges - 2) * 25;
+    score += gained + comboBonus;
+
+    // 建立幽靈方塊動畫（滑向合併點）ghost tiles sliding into the merge point
+    var ghostEls = ghosts.map(function(gh){
+      var el = els[gh.tile.id];
+      if (el){
+        delete els[gh.tile.id];
+        el.classList.add("ghost");
+        // 先固定在原位，下一幀滑過去 hold position, slide next frame
+        el.style.transform = transformFor(gh.tile.r, gh.tile.c);
+        requestAnimationFrame(function(){
+          requestAnimationFrame(function(){
+            el.style.transform = transformFor(gh.toR, gh.toC);
+            if (!gh.stay) el.style.opacity = "0.85";
+          });
+        });
+        return el;
+      }
+      return null;
+    });
+
+    render();
+
+    // 音效與飄分 sound + floating score
+    var highestMerge = -1;
+    events.forEach(function(ev){
+      if (ev.kind === "merge"){
+        if (ev.level > highestMerge) highestMerge = ev.level;
+        if (ev.gain > 0) floatScore(ev.r, ev.c, "+" + ev.gain);
+      } else if (ev.kind === "restCancel"){
+        floatScore(ev.r, ev.c, "抵消！Cancelled!");
+      }
+    });
+    if (highestMerge >= 0) playMerge(highestMerge);
+    if (merges >= 3){
+      showCombo("漸強！Crescendo! Combo ×" + merges + "　+" + comboBonus);
+      playTone(1046.5, 0.08, 0.5, 0.13);
+      playTone(1318.51, 0.16, 0.55, 0.13);
+    }
+    if (navigator.vibrate && merges > 0) navigator.vibrate(12);
+
+    var reachedDaiShu = events.some(function(e){ return e.kind==="merge" && e.level===7; });
+    var reachedBig  = events.some(function(e){ return e.kind==="merge" && e.level===8; });
+
+    setTimeout(function(){
+      ghostEls.forEach(function(el){ if (el) el.remove(); });
+      pendingTiles.forEach(function(t){ t.pending = false; t.justMerged = true; });
+      spawnTile(false);
+      render();
+      animating = false;
+
+      if (reachedBig && !gotBig){
+        gotBig = true;
+        celebrate(true);
+      } else if (reachedDaiShu && !gotDaiShu){
+        gotDaiShu = true;
+        celebrate(false);
+      } else if (reachedDaiShu){
+        showCombo("又一隻戴鼠！Another Dai Shu!");
+        announce("又合出一隻戴鼠！Another Dai Shu! 目前分數 Score " + score);
+      } else if (!hasAnyMove()){
+        endGame();
+      } else if (merges > 0){
+        var m = Math.max(currentMaxLevel(),0);
+        announce("合併成功，目前最高 " + LEVELS[m].name + " " + LEVELS[m].en + "，分數 Score " + score);
+      }
+    }, 155);
+  }
+
+  /* ================= 慶祝 / 結束 Celebrate / game over ================= */
+  function confetti(){
+    var colors = ["#ec4899","#8b5cf6","#0ea5e9","#10b981","#f59e0b"];
+    for (var i=0;i<26;i++){
+      var s = document.createElement("span");
+      s.className = "confetti-note";
+      var lv = Math.floor(Math.random()*4);
+      s.innerHTML = noteSVG(lv, "#3d2c5e").replace(/#3d2c5e/g, colors[i % colors.length]);
+      s.style.left = (Math.random()*92 + 2) + "%";
+      s.style.width = (18 + Math.random()*16) + "px";
+      s.style.animationDuration = (1.6 + Math.random()*1.4) + "s";
+      s.style.animationDelay = (Math.random()*0.7) + "s";
+      s.style.setProperty("--spin", (Math.random()*540 - 270) + "deg");
+      var svg = s.querySelector("svg");
+      if (svg){ svg.style.width = "100%"; svg.style.height = "auto"; }
+      overlayEl.appendChild(s);
+      (function(el){ setTimeout(function(){ el.remove(); }, 3800); })(s);
+    }
+  }
+  function showOverlay(artHTML, titleHTML, textHTML, btnHTML, onBtn){
+    document.getElementById("overlayArt").innerHTML = artHTML;
+    document.getElementById("overlayTitle").innerHTML = titleHTML;
+    document.getElementById("overlayText").innerHTML = textHTML;
+    var btn = document.getElementById("overlayBtn");
+    btn.innerHTML = btnHTML;
+    btn.onclick = function(){
+      overlayEl.classList.remove("show");
+      if (onBtn) onBtn();
+    };
+    overlayEl.classList.add("show");
+    setTimeout(function(){ btn.focus(); }, 60);
+  }
+  function celebrate(big){
+    playFanfare(big);
+    if (navigator.vibrate) navigator.vibrate([40,60,40,60,90]);
+    if (big){
+      showOverlay('<div class="big-daishu">' + daiShuSVG(true) + '</div>',
+        '大勝利！<span class="en">Grand Victory!</span>',
+        "兩隻戴鼠合體，成為戴皇冠的<b>戴鼠女王</b>！<br>目前分數 <span class='final-score'>" + score + "</span>，還可以繼續衝分。" +
+        "<span class='en'>Two Dai Shus merge into crowned <b>Queen Dai Shu</b>! Score " + score + " — keep going!</span>",
+        '繼續衝分 <span class="en">Keep Going</span>',
+        function(){ if (!hasAnyMove()) endGame(); });
+      announce("大勝利！兩隻戴鼠合併成戴鼠女王。Grand victory — Queen Dai Shu! 分數 Score " + score);
+    } else {
+      showOverlay('<div class="big-daishu">' + daiShuSVG(false) + '</div>',
+        '你得到戴鼠了！<span class="en">You got Dai Shu!</span>',
+        "兩個倍全音符合體，袋鼠戴鼠登場！<br>再合出一隻戴鼠，兩隻相撞就是大勝利。" +
+        "<span class='en'>Two Breves merge and Dai Shu the kangaroo appears! Make another Dai Shu and merge them for the grand victory.</span>",
+        '繼續玩 <span class="en">Keep Playing</span>',
+        function(){ if (!hasAnyMove()) endGame(); });
+      announce("你得到戴鼠了！You got Dai Shu! 分數 Score " + score);
+    }
+    confetti();
+  }
+  function endGame(){
+    gameOver = true;
+    var m = Math.max(currentMaxLevel(), 0);
+    playTone(392, 0, 0.6, 0.12);
+    playTone(329.63, 0.18, 0.7, 0.12);
+    showOverlay('<div class="big-daishu">' + (m>=7 ? daiShuSVG(m===8) : noteSVG(m, "#5b4a86")) + '</div>',
+      '樂曲結束<span class="en">The Music Ends</span>',
+      "棋盤滿了，沒有可以合併的音符了。<br>這局最高合到 <b>" + LEVELS[m].name + "</b>，分數 <span class='final-score'>" + score + "</span>" +
+      (score >= best && score > 0 ? "<br>新紀錄！" : "") +
+      "<span class='en'>The board is full and nothing can merge. Highest note: <b>" + LEVELS[m].en + "</b>. Score " + score + "." +
+      (score >= best && score > 0 ? " New record!" : "") + "</span>",
+      '再玩一次 <span class="en">Play Again</span>',
+      function(){ newGame(); });
+    announce("遊戲結束，分數 Score " + score + "，最高音符 " + LEVELS[m].name + " " + LEVELS[m].en);
+  }
+
+  /* ================= 新局 New game ================= */
+  function newGame(){
+    tiles = []; els = {}; tilesEl.innerHTML = "";
+    score = 0; gotDaiShu = false; gotBig = false; gameOver = false; animating = false;
+    overlayEl.classList.remove("show");
+    spawnTile(true);
+    spawnTile(true);
+    render();
+    announce("新的一局開始，滑動棋盤合併音符。New game — swipe to merge the notes.");
+  }
+
+  /* ================= 操作 Controls ================= */
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    var map = {
+      ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1],
+      w:[-1,0], s:[1,0], a:[0,-1], d:[0,1],
+      W:[-1,0], S:[1,0], A:[0,-1], D:[0,1]
+    };
+    if (map[k]){
+      e.preventDefault();
+      move(map[k][0], map[k][1]);
+    }
+  });
+
+  var startX = null, startY = null, swiped = false;
+  boardEl.addEventListener("pointerdown", function(e){
+    startX = e.clientX; startY = e.clientY; swiped = false;
+    ensureAudio();
+  });
+  boardEl.addEventListener("pointermove", function(e){
+    if (startX === null || swiped) return;
+    var dx = e.clientX - startX, dy = e.clientY - startY;
+    if (Math.abs(dx) < 26 && Math.abs(dy) < 26) return;
+    swiped = true;
+    if (Math.abs(dx) > Math.abs(dy)) move(0, dx > 0 ? 1 : -1);
+    else move(dy > 0 ? 1 : -1, 0);
+  });
+  function endPointer(){ startX = null; startY = null; }
+  boardEl.addEventListener("pointerup", endPointer);
+  boardEl.addEventListener("pointercancel", endPointer);
+  boardEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  document.getElementById("restartBtn").addEventListener("click", function(){
+    ensureAudio();
+    newGame();
+  });
+  var soundBtn = document.getElementById("soundBtn");
+  soundBtn.addEventListener("click", function(){
+    soundOn = !soundOn;
+    soundBtn.innerHTML = soundOn ? '音效：開 <span class="en">Sound: On</span>' : '音效：關 <span class="en">Sound: Off</span>';
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    if (soundOn){ ensureAudio(); playTone(783.99, 0, 0.4, 0.14); }
+  });
+
+  newGame();
+})();
+</script>
+</body>
+</html>
