@@ -249,18 +249,16 @@
   .lvl-5 .tile-inner::after{ animation-delay:3.5s; }
   .lvl-6 .tile-inner::after{ animation-delay:4.2s; }
   .lvl-7 .tile-inner::after, .lvl-8 .tile-inner::after{ animation-duration:3.6s; }
-  .tile-inner svg{ height:58%; width:auto; max-width:88%; flex:none; position:relative; z-index:1; }
+  .tile-inner svg{ height:88%; width:auto; max-width:90%; flex:none; position:relative; z-index:1; }
+  .tile-dot .tile-inner svg, .tile-rest .tile-inner svg{ height:70%; }
   .tile-label{
-    position:relative; z-index:1;
-    font-size:clamp(10px, 3vw, 12.5px);
-    font-weight:900;
-    line-height:1.15;
-    white-space:nowrap;
-    color:var(--ink);
-    text-align:center;
+    position:relative; z-index:1; flex:none;
+    font-size:11px; font-weight:800; line-height:1.2;
+    color:#4c3f6e; letter-spacing:.04em; white-space:nowrap;
+    margin-top:1px;
   }
-  .tile-label .frac{ font-weight:700; opacity:.6; font-size:.88em; margin-left:2px; }
-  .tile-label .en{ display:block; font-size:8.5px; font-weight:700; opacity:.62; letter-spacing:.03em; }
+  .tile-label .en{ font-size:9.5px; font-weight:700; opacity:.75; }
+  @media (max-width:380px){ .tile-label{ font-size:10px; } .tile-label .en{ font-size:8.5px; } }
   .tile.new .tile-inner{ animation:tileIn .22s ease both; }
   .tile.merged .tile-inner{ animation:tilePop .3s ease both; }
   .tile.pending{ opacity:0; }
@@ -295,7 +293,6 @@
   }
   .tile-dot .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.7),rgba(255,255,255,0) 45%),linear-gradient(150deg,#ddd6fe,#f5d0fe); border:2px dashed #8b5cf6; box-shadow:0 5px 16px rgba(139,92,246,.35), inset 0 1.5px 0 rgba(255,255,255,.95); }
   .tile-rest .tile-inner{ background:linear-gradient(150deg,rgba(255,255,255,.65),rgba(255,255,255,0) 45%),linear-gradient(150deg,#e2e0ef,#cfcbe4); border-color:rgba(255,255,255,.75); }
-  .tile-rest .tile-label{ color:#5d5480; }
 
   /* floating score / combo */
   .float-score{
@@ -505,9 +502,9 @@
       <p>一路合到<b>倍全音符</b>之後，再把<b>兩個倍全音符</b>合起來——就會得到<b>戴鼠</b>！兩個戴鼠再合併，就是大勝利，成為戴皇冠的<b>戴鼠女王</b>，還可以繼續衝分。</p>
       <p class="en-p">Merge all the way up to the <b>Breve (Double Whole Note)</b>, then combine <b>two Breves</b> — and you get <b>Dai Shu</b>! Merge two Dai Shus for the grand victory: crowned <b>Queen Dai Shu</b>. Then keep chasing a higher score.</p>
       <ul class="rule-list">
-        <li><b>附點方塊「·」</b>：偶爾出現的幸運方塊。跟任何音符合併，都能讓那個音符直接升一級；兩個附點合併，會變成一個 8 分音符。
+        <li><b>附點「·」</b>：偶爾出現的幸運方塊。跟任何音符合併，都能讓該音符直接升一級；兩個附點合併，會變成一個 8 分音符。
           <span class="en"><b>Dot tile</b>: a lucky tile that appears now and then. Merge it with any note to raise that note one level; two Dots merge into an Eighth Note.</span></li>
-        <li><b>休止符方塊</b>：偶爾出現的障礙，不能跟音符合併，會佔住格子。但兩個休止符相撞會互相抵消、消失，空出位置。
+        <li><b>休止符</b>：偶爾出現的障礙，不能跟音符合併，會佔住格子。但兩個休止符相撞會互相抵消、消失，空出位置。
           <span class="en"><b>Rest tile</b>: an occasional obstacle that can't merge with notes and blocks a cell. But two Rests cancel each other out and disappear, freeing up space.</span></li>
         <li><b>漸強 Combo</b>：一步之內同時合併 3 組以上，觸發「漸強！」，每多合併一組額外 +25 分。
           <span class="en"><b>Crescendo Combo</b>: merge 3 or more pairs in a single move to trigger a Crescendo — each extra merge adds +25 points.</span></li>
@@ -638,11 +635,18 @@
     if (tile.level === 8) return daiShuSVG(true);
     return noteSVG(tile.level);
   }
-  function tileLabel(tile){
-    if (tile.type === "dot") return '附點<span class="frac">升一級</span><span class="en">Dot · Level Up</span>';
-    if (tile.type === "rest") return '休止符<span class="frac">障礙</span><span class="en">Rest · Blocker</span>';
-    var L = LEVELS[tile.level];
-    return L.short + '<span class="frac">' + L.frac + '</span><span class="en">' + L.enShort + '</span>';
+  // 音符方塊不顯示文字，只留圖形讓學生辨認音符；只有休止符與附點顯示提示語
+  // Note tiles show artwork only; only Rest and Dot tiles carry a small label.
+  function tileInnerHTML(tile){
+    var label = "";
+    if (tile.type === "rest") label = '<div class="tile-label">休止符 <span class="en">Rest</span></div>';
+    else if (tile.type === "dot") label = '<div class="tile-label">附點 <span class="en">Dot</span></div>';
+    return '<div class="tile-inner">' + tileArt(tile) + label + '</div>';
+  }
+  function tileAriaLabel(tile){
+    if (tile.type === "dot") return "附點 Dot";
+    if (tile.type === "rest") return "休止符 Rest";
+    return LEVELS[tile.level].name + " " + LEVELS[tile.level].en;
   }
   function tileClass(tile){
     if (tile.type === "dot") return "tile tile-dot";
@@ -827,8 +831,8 @@
     var el = document.createElement("div");
     el.className = tileClass(tile) + (tile.isNew ? " new" : "") + (tile.justMerged ? " merged" : "") + (tile.pending ? " pending" : "");
     el.style.transform = transformFor(tile.r, tile.c);
-    el.innerHTML = '<div class="tile-inner">' + tileArt(tile) +
-      '<div class="tile-label">' + tileLabel(tile) + '</div></div>';
+    el.innerHTML = tileInnerHTML(tile);
+    el.setAttribute("aria-label", tileAriaLabel(tile));
     el.dataset.key = tile.type + ":" + tile.level;
     return el;
   }
@@ -846,8 +850,8 @@
         var key = tile.type + ":" + tile.level;
         if (el.dataset.key !== key){
           el.className = tileClass(tile);
-          el.innerHTML = '<div class="tile-inner">' + tileArt(tile) +
-            '<div class="tile-label">' + tileLabel(tile) + '</div></div>';
+          el.innerHTML = tileInnerHTML(tile);
+          el.setAttribute("aria-label", tileAriaLabel(tile));
           el.dataset.key = key;
         }
         el.classList.toggle("pending", !!tile.pending);
